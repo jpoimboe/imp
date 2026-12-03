@@ -4,13 +4,13 @@
 
 # imp
 
+imp is a workflow engine for coding agents.
+
 <p>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/status-pre--release-orange" alt="Status: pre-release">
 </p>
-
-imp is a workflow engine for coding agents.
 
 This project is my attempt at bringing some order to the chaos that is LLM
 coding, with the idea of making it more like a structured development process
