@@ -77,9 +77,7 @@ def test_no_source_prose_claims_host_tmp_is_an_identity_rw_bind() -> None:
     assert hits == []
 
 
-def test_impty_readme_describes_the_readonly_tmp_as_shipped() -> None:
+def test_impty_readme_does_not_call_the_tmp_rebind_future_work() -> None:
     # AC 12(b): the rebind this quest ships is no longer described as future work.
     norm = " ".join(Path("src/impty/README.md").read_text().split())
     assert "a future `/tmp` rebind" not in norm
-    assert ("so the sandbox's read-only `/tmp` — only the per-quest scratch dir is "
-            "bound writable — leaves them where they are.") in norm

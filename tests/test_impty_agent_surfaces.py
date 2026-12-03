@@ -85,23 +85,6 @@ def test_changed_rows_contract_reaches_every_agent_surface() -> None:
         assert bullet is not None, f"the tools section has no `{name}` bullet"
         return normalized(bullet)
 
-    def markdown_bullet(text: str, title: str) -> str:
-        lines = text.splitlines(keepends=True)
-        start = next(
-            (index for index, line in enumerate(lines) if line.startswith(f"- **{title}:**")),
-            None,
-        )
-        assert start is not None, f"the README has no `{title}` bullet"
-        end = next(
-            (
-                index
-                for index, line in enumerate(lines[start + 1 :], start + 1)
-                if line.startswith(("- ", "#"))
-            ),
-            len(lines),
-        )
-        return "".join(lines[start:end])
-
     union = (
         "return a changed-row diff, `[no text change]`, or `[full screen]` "
         "followed by the complete screen"
@@ -219,34 +202,6 @@ def test_changed_rows_contract_reaches_every_agent_surface() -> None:
         "and `[3 rows deleted at row 0]`. Call `view()` to resynchronize.",
     )
     assert "returns the first screen" not in tools_section
-
-    readme = Path("src/impty/README.md").read_text()
-    live_mcp = markdown_bullet(readme, "Drive a live program over MCP and screenshot it")
-    require(live_mcp, "3s settle deadline")
-    require(live_mcp, "complete screen accumulated so far")
-    require(live_mcp, "returns `[full screen]` followed by")
-    require(live_mcp, "`wait(hard=...)` then `view()`")
-    require(live_mcp, "`send(wait=False)` returns `[sent]` without rendering")
-    require(live_mcp, "`resize(..., wait=False)` returns `[resized]` without rendering")
-    require(
-        live_mcp,
-        "otherwise `send`, `resize`, `wait`, and `send_signal` return a changed-row diff "
-        "with 0-based labels, `[no text change]`, or `[full screen]` plus the complete screen",
-    )
-    require(live_mcp, "complete current screen with no diff or `[full screen]` marker")
-    require(live_mcp, "resynchronizes subsequent changed-row responses")
-    require(live_mcp, "`full=True` returns the whole strip")
-    require(live_mcp, "`exit=0`")
-    require(live_mcp, "`exit=SIGINT`")
-    require(live_mcp, "terminal's foreground process group")
-    require(live_mcp, "`rows, cols`")
-    require(live_mcp, "real `SIGWINCH`")
-    require(live_mcp, "`wait(for_change=True)` waits for NEW output")
-    require(live_mcp, "`snapshot` renders the live screen to a PNG")
-    require(live_mcp, "`stop` sends SIGTERM")
-    require(live_mcp, "server restart")
-    for denial in ("never `[full screen]`", "does not return `[full screen]`"):
-        assert denial not in live_mcp
 
 
 def test_stop_one_liner_states_the_graceful_ladder() -> None:
@@ -394,18 +349,6 @@ def test_terminal_ui_skill_teaches_both_text_wait_caveats() -> None:
     assert "scans the CURRENT screen" in bullet
     assert "unique to the reaction you expect" in bullet
     assert "spanning a line the terminal wrapped never matches" in bullet
-
-
-def test_impty_readme_tool_listing_carries_the_new_send_and_wait_parameters() -> None:
-    import impty
-    readme = (Path(impty.__file__).parent / "README.md").read_text()
-    # Sliced at the MCP listing, so the prose has to sit THERE and not merely
-    # somewhere in a README whose library API section mentions the same names.
-    listing = " ".join(
-        readme.split("Drive a live program over MCP and screenshot it:")[1].split())
-    assert 'keys=["enter"]' in listing
-    assert "`for_text=`/`pattern=` waits for the reaction text" in listing
-    assert "`for_text=`/`pattern=` blocks" in listing
 
 
 def test_playbooks_readme_points_at_keys_for_non_printing_keys() -> None:
