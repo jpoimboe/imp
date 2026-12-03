@@ -4,49 +4,51 @@
 
 # imp
 
-**Stop babysitting your coding agent.**
-
 <p>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/status-pre--release-orange" alt="Status: pre-release">
 </p>
 
-imp is an AI agent workflow engine for developing software.  It takes a change
-from idea through interview, spec, planning, implementation, review, testing,
-integration, and merge.
+imp is a workflow engine for coding agents.
 
-It runs coding agents and LLM providers through a deterministic workflow,
-avoiding long human-managed Claude Code sessions by splitting the development
-process into a configurable series of short-lived, focused LLM sessions.
+This project is my attempt at bringing some order to the chaos that is LLM
+coding, with the idea of making it more like a structured development process
+rather than ad-hoc chat sessions.
 
-imp builds itself: 1,000+ imp quests merged since May 2026.
+Imp supports custom workflows, though much of the below describes the default
+workflow.  Feel free to create your own workflow to suit your needs.
 
-## Why use imp?
+With imp, a change is called a **quest**.  With the default workflow, a quest
+starts with a human interview, then automatically moves through spec, planning,
+implementation, review, testing, integration, and merge.
 
-- **Unattended after the interview** — Human effort is concentrated up front in
-  a single interview; once you approve, imp drives spec, plan, code, test,
-  review, and merge on its own, so you're free to step away
-- **Lifecycle management** — Every change lives in a *quest*: a durable unit
-  of work with a unique id, tracked from the opening idea through to the merge,
-  archived on disk as a self-contained record
-- **One interruption, not twenty** — When a question or spec deviation comes
-  up mid-run, imp makes a judgment call and continues, deferring the final
-  decision to the end, where you approve the change, send it back for rework,
-  or file a follow-up as a backlog quest
-- **Full provenance for every line of code** — Every conversation in a quest
-  is archived, so you can trace any code to the discussion that produced it
-- **Fresh context and independent reviewers** — Each step gets its own agent
-  with a clean slate, with specs, plans, and progress files carrying decisions
-  forward, avoiding long sessions where agents get increasingly confused
-- **Bugs rooted out early** — The later a flaw is caught, the more it costs to
-  fix, and an agent will faithfully implement a flawed spec, so imp loops
-  on adversarial review over the spec and plan
-- **Built-in regression protection** — imp leans heavily on TDD and writes a
-  lot of regression tests (imp itself has over 15,000); keeping them green is
-  the agents' job, not yours
-- **Run multiple quests in parallel** — A quest runs in its own git worktree,
-  so several can run in parallel, and can be paused or resumed at any time
+## Design goals
+
+- generate maintainable code by using prompts that prioritize clean code,
+  adversarial reviews, logically separated commits, and a *lot* of unit tests
+- protect the human's time and attention by interviewing upfront and automating
+  the rest (including merge) where possible
+- workflow agnostic, though it ships "batteries included" with a default workflow
+- full logging of all conversations and agent work, making it possible to "imp
+  blame" to find the original conversation associated with a given line of code
+- for a given quest, track the lifecycle from backlog, interview, spec, plan,
+  code, review, test, integration, and merge
+- parallel feature development (multiple quests running at once for the same
+  project)
+- context management: each step starts with fresh context; intra-step
+  communication happens via files and handoff messages
+
+After the initial bootstrap, imp has been developed by running imp on itself.
+This repo has over 1,000 merged quests and 15,000 tests.
+
+The overabundance of tests created by the default workflow would be a nightmare
+for humans to manage (you can't sneeze without turning the suite red) but
+that's actually a good thing for pure LLM-written projects as it keeps the
+agents honest.
+
+It currently works with Claude/Codex CLI or API backends. Local models aren’t
+supported yet (but will be easy to add).
 
 ## Examples
 
@@ -68,94 +70,21 @@ seru99 · new
 
 > add a --json flag to imp list
 
-  [2 explorer subagents map imp list and the existing --json outputs in parallel]
-
-• I'm calling this JSON output for imp list. Here's how the command works today:
-
-   • imp list builds its rows itself (_cmd_list, src/imp/cli/main.py:2086) and
-     prints three sections: in-flight, backlog, and history.
-   • The filter flags (--active, --merged, --since, --all, and so on) all go
-     through the same row builders.
-   • imp show --json and imp events --json both use plain json.dumps(obj,
-     indent=2), sent through the pager with no trailing blank line.
-   • imp events search --json already labels each hit with a zone, using active
-     / backlog / archive.
-
-  The first decision is the overall shape. My recommendation is a flat JSON
+• The first decision is the overall shape. My recommendation is a flat JSON
   array, one object per quest, each tagged with a zone. It keeps the same order
-  as the text board, and the filters only change which rows appear:
-
-  [
-    {"id": "seru99", "title": "JSON output for imp list", "zone": "active",
-     "status": "running", "step": {"phase": "build", "name": "implement"},
-     "created": "2026-10-31T09:12:03+00:00", [...]},
-    {"id": "k3m9qa", "title": "Telegram retry", "zone": "backlog",
-     "status": "backlog", "readiness": "blocked", "step": null, ...},
-    [...]
-  ]
+  as the text board, and the filters only change which rows appear.
 
   The alternative is an object keyed by section, like {"active": [...],
   "backlog": [...], "history": [...]}. That matches the on-screen layout more
   closely. The cost is that scripts have to join the sections back together to
   filter by status or date, and a filter like --merged would leave empty keys
-  behind. I'll get to the exact field list once the shape is settled.
+  behind.
 
   Should we go with the flat array tagged by zone?
 
 > ok
 
-• The flat array it is. Next is the exact set of fields on each object. I'd keep
-  each row to what imp list already knows without opening every quest's event
-  log. [...]
-
-   key            type                  value
-   ────────────────────────────────────────────────────────────────────────────
-   id             str                   quest id
-   title          str | null            the title, or null when blank
-   zone           str                   active, backlog, or archive
-   status         str                   the status word with no display
-                                        formatting [...]
-   step           {phase, name} | null  only for in-flight quests that have a
-                                        step; phase may itself be null
-   readiness      str | null            ready or blocked for backlog items,
-                                        null for everything else
-   created        ISO str | null        creation time
-   last_activity  ISO str | null        time of the last event (what the
-                                        UPDATED column shows)
-
-  Does that field list work?
-
-> ok
-
-• That settles the fields. What's left is how --json behaves at the edges, and
-  the exact wording of the help text and docs:
-
-  [behavior with filters and empty boards, flag help, doc updates]
-
-  Two small cleanups I noticed nearby
-
-   1 The --since help mentions this-week and this-month, but its error message
-     only lists today and h/d/w/m/y. I'd change the error to [...] list every
-     accepted spec and update the test that pins the old wording.
-   2 The imp list bullet in introspection.md says the board is "active in-flight
-     and draft quests, plus the backlog". It leaves out the completed section
-     that the skill doc mentions. I'd bring it in line with the skill's wording.
-
-  Does all of that sound right, cleanups included?
-
-> ok
-
-• Here's the full design in one place:
-
-  [goal, shape, behavior, docs and copy, cleanups, tests]
-
-  Shall I start building it? If you'd rather hold off, I'll set it aside and you
-  can pick it up later with imp resume seru99.
-
-> ok
-
-• I wrote the spec and set up a separate working copy for the build. The change
-  now goes through the full design review, then planning, building and testing.
+  [remaining interview and approvals omitted]
 
   [spec]                       ✓  (1 round of review)
   [plan]                       ✓  (1 round of review)
@@ -184,8 +113,7 @@ Stats:
 - 14 new tests
 - 0.9% of a weekly Claude Ultra quota
 
-It produced the following logically sequenced, independently reviewable
-commits:
+The run produced five logically separated commits:
 
 ```console
 $ git log --oneline --reverse --no-merges --grep='Quest: seru99'
@@ -196,109 +124,16 @@ c9d433fe docs: document imp list --json
 09e59f13 docs: list completed quests in the README imp list example
 ```
 
-Note that only **one of the five commits implements the actual feature**:
-
-```console
-0e2473cb list: add --json
-```
-
-It's preceded by a **refactoring** that splits gathering the board's rows from
-rendering them, so the text and JSON output read from one source, and a
-**cleanup** of an error message it noticed along the way:
-
-```console
-72c65ca6 list: name every --since keyword in the error
-b6291026 list: split the board gather stage from text rendering
-```
-
-And the remaining two are **proactive documentation updates**, one of them a
-stale README example that a reviewer flagged mid-build:
-
-```console
-c9d433fe docs: document imp list --json
-09e59f13 docs: list completed quests in the README imp list example
-```
-
 Full quest log and quota summary: [`docs/examples/seru99.md`](docs/examples/seru99.md)
 
 ### Fixing a bug
 
-*[Edited for brevity.  Full transcript [here](docs/examples/vida80.md).]*
+I asked imp to debug an issue by running `imp chat "why did kelu74 fail"`.
 
-```console
-$ imp new "why did kelu74 fail"
-vida80 · new
-
-> why did kelu74 fail
-
-  [reads kelu74's event log and the provider code]
-
-• kelu74 ("Document final merge quest trailers") didn't fail because of
-  anything in its own work. It hit a crash inside imp's Codex provider code and
-  paused itself with the reason "unknown".
-
-  [...]
-
-  imp started a new Codex turn to deliver that reminder. 17 ms later, before the
-  model could answer, a bare Python assert failed inside imp. The logged error
-  is AssertionError with an empty message: "unclassified provider error: ".
-
-  [...]
-
-  A fix would have two parts: reproduce the crash with a throwaway test that
-  re-prompts a Codex step and fix the check that fires, and include the
-  traceback in "unknown" error events. Want me to scope a fix covering both?
-
-> ok
-
-• I'll call this "Fix Codex re-prompt crash". Next I'll run two things in
-  parallel: a throwaway reproduction to find which check actually fires, and a
-  code map of how "unknown" errors are recorded and shown.
-
-  spiker · claude-opus-5-5 · 8m 11s
-
-  explorer · claude-sonnet-5-5 · 1m 4s
-
-• The reproduction pinned it down. The check that fires is
-  src/imp/providers/codex_exec.py:132. When a Codex turn ends, imp exits its
-  event loops with a plain break, which leaves the stream generators open. So
-  the cleanup that kills and unregisters the old Codex process only runs later,
-  whenever Python's garbage collector gets around to closing them. If imp
-  re-prompts the agent right away, as it does for the "you forgot to finish"
-  reminder, the new Codex process registers while the old one is still held,
-  and the check fails. [...] The reproduction failed 3 of 3 runs.
-
-  A fix that passed the reproduction 3 of 3 runs closes the generators
-  explicitly, in two places:
-
-   • src/imp/agents/agent_loop.py: wrap session.events() in
-     contextlib.aclosing.
-   • src/imp/providers/observe_session.py: wrap events()'s self._receive() the
-     same way.
-
-  [...]
-
-  Should the crash fix be the explicit close in both places, with the race
-  reproduced as the regression test?
-
-> ok
-
-  [proposes capturing a traceback on "unknown" provider errors and showing it
-   under imp log --full; then a recap of the whole design]
-
-> ok
-> ok
-> ok
-
-  [spec]                       ✓  (2 rounds of review)
-  [plans 1-2]                  ✓  (1 round of review each)
-  [implementation]             ✓
-  [full test suite]            ✓
-  [final code review]          ✓
-  [integration]                ✓
-
-Merged vida80 into master.
-```
+imp read the earlier quest's event log and traced the crash to an event
+generator that was still open when Codex was re-prompted. It fixed the race,
+turned its reproducer into a regression test, and improved futured debugging by
+adding tracebacks to `imp log --full` for unclassified provider errors.
 
 Stats:
 - 1h 3m runtime
@@ -308,27 +143,11 @@ Stats:
   fake codex executable
 - 0.9% of a weekly Claude Ultra quota
 
-It debugged the issue, reproduced it with a throwaway spike, and then (after
-getting the user's approval) produced the following logically sequenced,
-independently reviewable commits:
+The run produced three commits:
 
 ```console
 $ git log --oneline --reverse --no-merges --grep='Quest: vida80'
 62b972f7 agents: close per-turn event generators before re-prompting
-93be0593 providers: record a traceback tail on unknown provider errors
-1b66a556 cli: show error tracebacks in imp log --full
-```
-
-It fixed the crash in the first commit:
-
-```console
-62b972f7 agents: close per-turn event generators before re-prompting
-```
-
-Then it **proactively improved error reporting** so the next unclassified
-provider error can be traced from the log alone:
-
-```console
 93be0593 providers: record a traceback tail on unknown provider errors
 1b66a556 cli: show error tracebacks in imp log --full
 ```
@@ -353,34 +172,36 @@ would have cost ~$15.
 The example runs each cost about ~1% of my weekly Claude Ultra window.  That
 means *roughly* 100 quests per week for a single subscription.
 
-Multiple quests can run in parallel on the same project.  I often start 3-5
-quests at the same time, batching my "human input", and then just let them run
-unattended for a few hours (or overnight).
+Multiple quests can run in parallel on the same project.  I often have 3-5
+quests running at the same time, batching my "human input" at the beginning and
+then just let them run unattended for a few hours (or overnight).
 
 If you want to use fewer resources for a given project or quest, you can create
-your own workflow YAML file.  IMO, the overhead of the default workflow is well
-worth the cost if you want a maintainable project with decent code.
+your own workflow YAML file.  However, from my experience the overhead of the
+default workflow is well worth the cost for developing a maintainable project
+with decent code.
 
-Local models are not (yet) supported.  Pull requests welcome :-)
+## Where it fits
 
-## Guardrails
+This might *not* be useful for something like my $DAYJOB (Linux kernel) where
+unit tests are lacking and human review is a major part of the workflow, but
+I've been using it on a wide variety of other personal projects (some even
+non-code-related) and it seems to work quite well.
 
-- **Stuck/runaway agent detection** — imp pauses the run when it detects
-  excessive token usage, review loops, or agent-reported errors
-- **Flaky test handling** — Any test failures unrelated to the quest are noted
-  and reported to you at the merge gate, where they can be deferred to a
-  backlog quest or ignored
-- **Transparency** — All agent chat logs (including thinking) are logged to
-  disk and can be audited
-- **Notifications** — imp can ping you on [Telegram](docs/guide/remote-control.md)
-  if your attention is needed, where you can reply directly
-- **Auto merge** — If there are no open issues for you to decide on, it
-  auto-merges to your integration branch (this default is configurable);
-  calls imp made on its own are listed in the quest summary rather than
-  stopping the merge
-- **Local git only** — imp doesn't push to or fetch from any git remotes; you
-  are free to push the quest-specific branch, or create your own PR on GitHub
-  (GitHub integration is planned)
+## Error handling and safety
+
+- pauses a quest after excessive token use, repeated review failures, or
+  agent-reported errors
+- flaky or unrelated test failures are noted and reported to you at the merge
+  gate, where they can be deferred to a backlog quest or ignored
+- all agent activity is logged and can be audited
+- imp can ping you on [Telegram](docs/guide/remote-control.md) if your
+  attention is needed, where you can reply directly
+- if there are no open issues for you to decide on, it auto-merges to your
+  integration branch (this default is configurable)
+- imp doesn't push to or fetch from any git remotes; you are free to push the
+  quest-specific branch, or create your own PR on GitHub; forge integration is
+  planned
 
 ## Try it
 
@@ -409,7 +230,7 @@ uv tool install .
 
 Working on imp itself? Install with `uv tool install --editable .` instead, so changes merged in your checkout take effect without reinstalling.
 
-### New project (greenfield)
+### New project
 
 ```bash
 mkdir /path/to/my-new-app
@@ -436,10 +257,9 @@ run.  You can pause it at any time with Ctrl-D for resuming later with `imp
 resume`, or interrupt at any time with Ctrl-C to send an agent in a different
 direction.
 
-### Existing project (brownfield)
+### Existing project
 
-Brownfield projects are also supported.  Just run `imp init` and `imp new` from
-an existing git checkout.
+Just run `imp init` and `imp new` from an existing git checkout.
 
 ```bash
 cd /path/to/my-existing-app
