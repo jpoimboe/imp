@@ -16,11 +16,13 @@ bearer_token_env_var = "IMP_MCP_BEARER_TOKEN"
 tool_timeout_sec = 86400
 default_tools_approval_mode = "approve"
 
+[agents]
+enabled = false
+
 [features]
 apps = false
 goals = false
 image_generation = false
-multi_agent = false
 plugins = false
 shell_tool = false
 sleep_tool = false
@@ -40,11 +42,13 @@ bearer_token_env_var = "IMP_MCP_BEARER_TOKEN"
 tool_timeout_sec = 86400
 default_tools_approval_mode = "approve"
 
+[agents]
+enabled = false
+
 [features]
 apps = false
 goals = false
 image_generation = false
-multi_agent = false
 plugins = false
 shell_tool = false
 sleep_tool = false
@@ -135,13 +139,12 @@ def test_config_toml_puts_approval_mode_inside_the_imp_server_table() -> None:
     # Parsed, not substring-matched: a key landing in the wrong table must fail.
     assert data["mcp_servers"]["imp"]["default_tools_approval_mode"] == "approve"
     assert "default_tools_approval_mode" not in data["features"]
-    # All ten parsed entries: the nine hardening booleans plus the nested
+    # All nine parsed entries: the eight hardening booleans plus the nested
     # code_mode sub-table. Exact equality, so a stray key fails here.
     assert data["features"] == {
         "apps": False,
         "goals": False,
         "image_generation": False,
-        "multi_agent": False,
         "plugins": False,
         "shell_tool": False,
         "sleep_tool": False,
@@ -149,6 +152,7 @@ def test_config_toml_puts_approval_mode_inside_the_imp_server_table() -> None:
         "view_image": False,
         "code_mode": {"direct_only_tool_namespaces": ["mcp__imp"]},
     }
+    assert data["agents"] == {"enabled": False}
 
 
 def test_config_toml_puts_approval_mode_inside_the_impty_server_table() -> None:

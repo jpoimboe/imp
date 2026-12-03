@@ -6,12 +6,12 @@ step 3, "Lifecycle / teardown", and "Auth copy-in").
 Implements what CLI options can't express (or can't express correctly): the MCP
 server URL + bearer-token env-var name, the per-server
 `default_tools_approval_mode` that keeps imp's tools auto-approved under the
-read-only sandbox, the [features] toggles, the top-level `web_search` control,
-the `model_auto_compact_token_limit` pin that stops codex compacting its own
-history, and the auth.json seed. `web_search` lives here because codex >=0.137
-deprecated the `features.web_search_request` flag and it no longer disables (see
-`render_config_toml`). The rest (model, sandbox_mode, approval_policy) still
-goes through `codex_exec.ThreadOptions`.
+read-only sandbox, the [features] toggles, the `[agents]` subagent disable, the
+top-level `web_search` control, the `model_auto_compact_token_limit` pin that
+stops codex compacting its own history, and the auth.json seed. `web_search`
+lives here because codex >=0.137 deprecated the `features.web_search_request`
+flag and it no longer disables (see `render_config_toml`). The rest (model,
+sandbox_mode, approval_policy) still goes through `codex_exec.ThreadOptions`.
 
 Filesystem invariants:
   - CODEX_HOME dir is mode 0700 under TMPDIR, with the owner pid encoded in
@@ -50,13 +50,13 @@ def render_config_toml(
 ) -> str:
     """Emit the `config.toml` text for a per-run CODEX_HOME.
 
-    Carries the imp MCP server entry, the [features] toggles, the top-level
-    `web_search` control, and — when the agent holds the impty driver — a second
-    in-process HTTP MCP server block for impty (url + bearer-token env var). impty
-    is hosted in-process on its own ephemeral port, identical in shape to the imp
-    server, NOT as a stdio command/args block. Both server blocks pin
-    `tool_timeout_sec`: codex's per-call default would otherwise cap every imp and
-    impty tool call at five minutes.
+    Carries the imp MCP server entry, the `[agents]` subagent disable, the
+    [features] toggles, the top-level `web_search` control, and — when the agent
+    holds the impty driver — a second in-process HTTP MCP server block for impty
+    (url + bearer-token env var). impty is hosted in-process on its own ephemeral
+    port, identical in shape to the imp server, NOT as a stdio command/args block.
+    Both server blocks pin `tool_timeout_sec`: codex's per-call default would
+    otherwise cap every imp and impty tool call at five minutes.
 
     Every server block carries `default_tools_approval_mode = "approve"`: the session
     runs read-only with `approval_policy = "never"`, and without this per-server key
@@ -70,6 +70,10 @@ def render_config_toml(
     (codex reads <= 0 as "compact on every request"): codex's auto-compaction
     would otherwise rewrite history invisibly beneath imp's own context
     checkpoint. Also top-level, so it too precedes every `[table]`.
+
+    `[agents] enabled = false` disables codex's subagent tools. It replaces
+    `[features].multi_agent`, deprecated in codex 0.173; deleting that key
+    without this table would re-enable them.
 
     `[features.code_mode] direct_only_tool_namespaces` lists the MCP namespaces
     codex must declare directly to the model, not behind its `exec` indirection.
@@ -99,11 +103,13 @@ def render_config_toml(
         f"tool_timeout_sec = {_TOOL_TIMEOUT_SEC}\n"
         'default_tools_approval_mode = "approve"\n'
         "\n"
+        "[agents]\n"
+        "enabled = false\n"
+        "\n"
         "[features]\n"
         "apps = false\n"
         "goals = false\n"
         "image_generation = false\n"
-        "multi_agent = false\n"
         "plugins = false\n"
         "shell_tool = false\n"
         "sleep_tool = false\n"
