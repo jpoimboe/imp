@@ -7,6 +7,8 @@ Assertions:
   - >= 1 `mcp_tool_call` (server=imp) item completes (proves the codex->server
     round-trip works under the read-only sandbox -- M-1 / m-2).
   - Zero `web_search` items appear (confirms the config.toml disable holds).
+  - Zero codex `error` items, and every rollout `turn_context` reports
+    `multi_agent_version == "disabled"` (`[agents] enabled = false` holds).
   - Cap-abort: forcing a cap trip terminates within the bounded retry budget.
   - Tool exposure: codex's rollout carries direct `function_call`s rather than
     the code-mode `exec` indirection, and an image returned by an imp tool
@@ -179,13 +181,24 @@ async def test_codex_live_round_trip_under_production_flags(tmp_path: Path) -> N
     assert all(
         "unexpected codex web_search" not in str(w.get("payload", {})) for w in warns
     )
-    # And the codex >=0.137 `features.web_search_request` deprecation `error`
-    # item must NOT appear: imp stopped emitting the deprecated SDK flag and now
-    # controls web_search via config.toml's top-level key (Finding A/B fix).
+    # No codex `error` item of any kind, e.g. a deprecation notice for a config
+    # key imp writes (`features.web_search_request` on >=0.137,
+    # `features.multi_agent` on 0.173).
     assert all(not w.get("payload", {}).get("codex_error_item") for w in warns), warns
     assert all(
         "web_search_request" not in str(w.get("payload", {})) for w in warns
     ), warns
+
+    # Only the rollout distinguishes disabled subagents from silently
+    # re-enabled ones; the aclosing above closed the generator, persisting it.
+    turn_contexts = [
+        rec["payload"] for rec in _records(adir / "tx" / CODEX_ROLLOUT_SLOTS[0])
+        if rec.get("type") == "turn_context"
+    ]
+    assert turn_contexts, "rollout has no turn_context record"
+    assert all(
+        tc.get("multi_agent_version") == "disabled" for tc in turn_contexts
+    ), turn_contexts
 
 
 @pytest.mark.anyio
