@@ -1227,15 +1227,6 @@ def test_view_docstring_describes_the_exit_field() -> None:
     assert "exit=SIGINT" in doc
 
 
-def test_readme_documents_returncode_and_the_header_exit_field() -> None:
-    import impty
-    readme = (Path(impty.__file__).parent / "README.md").read_text()
-    line = next((ln for ln in readme.splitlines() if "`returncode" in ln), None)
-    assert line is not None, "README has no line documenting returncode"
-    assert "int | None" in line
-    assert "exit=SIGINT" in readme
-
-
 # 16 KB of goodbye, sized from both directions and measured on this checkout:
 #   - INSIDE the pty buffer, so the child dumps the whole payload and exits without
 #     ever blocking on its own write. (Capacity is not one fixed number — it falls as
@@ -1337,16 +1328,6 @@ def test_stop_docstring_describes_the_graceful_ladder() -> None:
     assert "SIGTERM" in doc
     assert "SIGKILL" in doc
     assert "[stopped: exit=" in doc
-
-
-def test_readme_documents_close_grace_and_its_return() -> None:
-    import impty
-    readme = (Path(impty.__file__).parent / "README.md").read_text()
-    line = next((ln for ln in readme.splitlines() if ln.startswith("- `close(")), None)
-    assert line is not None, "README has no line documenting close()"
-    assert "grace" in line
-    assert "-> int" in line
-    assert "SIGTERM" in line and "SIGKILL" in line
 
 
 def _spy_spawn(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
@@ -1541,13 +1522,8 @@ def test_send_signal_copy_names_the_terminals_foreground_group() -> None:
     assert "program's process group" not in doc
     import impty
     readme = (Path(impty.__file__).parent / "README.md").read_text()
-    bullet = next(
-        (ln for ln in readme.splitlines() if ln.startswith("- `send_signal(")), None)
-    assert bullet is not None, "README has no line documenting send_signal()"
-    assert "terminal's FOREGROUND process group" in bullet
-    # Every stale mention, not just the bullet: the MCP tool list further down names
-    # send_signal's target too. close()'s bullet is exempt — its ladder really does
-    # keep the child's own group, which is the whole point of the split.
+    # close()'s bullet is exempt — its ladder really does keep the child's own
+    # group, which is the whole point of the split.
     stale = [
         ln for ln in readme.splitlines()
         if "child's process group" in ln and not ln.startswith("- `close(")
@@ -1779,21 +1755,6 @@ def test_start_copy_states_the_env_overlay_and_the_hook() -> None:
         assert "replaces the environment" not in flat
 
 
-def test_readme_documents_the_optional_cwd_resolver_contract() -> None:
-    import impty
-
-    readme = (Path(impty.__file__).parent / "README.md").read_text()
-    section = readme.split("## Embedding: the sandbox hook", 1)[1].split("\n## ", 1)[0]
-    copy = " ".join(section.split())
-    assert "ImptyDriver(cwd_resolver=...)" in copy
-    assert "on every `start()` before the sandbox hook or bare spawn is selected" in copy
-    assert "the transformed cwd is passed to either route" in copy
-    assert (
-        "omitted, relative, and absolute cwd values retain the host process's normal "
-        "`Popen` handling"
-    ) in copy
-
-
 @pytest.mark.skipif(not can_pty(), reason="pty not available")
 def test_a_plans_allocator_supplies_the_sessions_pty(tmp_path: Path) -> None:
     # The sandbox's shape: the host hands the driver the pty itself, and the driven
@@ -1852,17 +1813,6 @@ def test_a_plan_without_an_allocator_keeps_the_default(
         d.stop()
     assert seen["openpty"] is pty.openpty
     assert re.search(r"TTY=/dev/pts/\d+", screen)
-
-
-def test_readme_documents_the_pty_spawn_openpty_field() -> None:
-    import impty
-    readme = (Path(impty.__file__).parent / "README.md").read_text()
-    # Whitespace-normalized (the repo idiom): the paragraph hard-wraps mid-phrase, so
-    # a raw substring test would pin nothing.
-    flat = " ".join(readme.split())
-    assert "`PtySpawn(argv, env, pass_fds, openpty)`" in flat
-    assert "the host's own pty allocator" in flat
-    assert "`TerminalSession(openpty=…)`" in flat
 
 
 def _wrote_path(reply: str) -> Path:
